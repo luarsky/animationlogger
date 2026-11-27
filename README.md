@@ -21,4 +21,4 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/luarsky/animationlogg
 
 **__When you click on a loaded animation, a panel will open with detailed information about it, for example: animation ID (can be copied), name, and basic playback functions__**
 
-_P.S I would really appreciate it if the owner of Infinite Yield would add this to the list of admin commands!_
+_P.S Thanks for adding this to the Infinite Yield command list!_
