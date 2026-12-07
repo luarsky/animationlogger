@@ -1,5 +1,5 @@
 # Animation Logger
-An all-in-one game animation research tool. Loads all the animations that are currently playing by options. Supports loading an animation model with a KeyframeSequence, and also copying its marketplace id/name & in-game path
+An all-in-one game animation research tool. Loads all the animations that are currently playing by options. Supports saving an animation model with a KeyframeSequence, and also copying its marketplace id/name & in-game path
 
 Idea taken from [Edge's Audio Logger](https://github.com/EdgeIY/audiologger).
 
