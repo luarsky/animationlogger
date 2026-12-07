@@ -202,15 +202,23 @@ end
 do -- misc
 	local paused = false
 	local speed = 1
-	local function getAnimationInstance()
-		local character = owner.Character
-		local humanoid = character and character:WaitForChild('Humanoid')
-		local animator = humanoid and humanoid:WaitForChild('Animator')
-		return animator or humanoid
+	local animationInstance:Animator?|Humanoid?
+	do
+		local function getAnimationInstance()
+			local character = owner.Character
+			if not character then return end
+			local humanoid = character:WaitForChild('Humanoid')
+			local animator = humanoid and humanoid:WaitForChild('Animator')
+			return animator or humanoid
+		end
+		animationInstance = getAnimationInstance()
+		local function onCharacterAdded()
+			animationInstance = getAnimationInstance()
+		end
+		owner.CharacterAdded:Connect(onCharacterAdded)
 	end
 	local function stopAnimationTrack()
-		local animationInstance = getAnimationInstance()
-		if not animationInstance then return end
+		if not animationInstance or not animationInstance.Parent then return end
 		paused = false
 		pauseAnimation.Text = 'Pause'
 		timeSliderDragDetector.Enabled = false
@@ -234,8 +242,7 @@ do -- misc
 	end
 	do -- play
 		local function onActivated()
-			local animationInstance = getAnimationInstance()
-			if not animationInstance then return end
+			if not animationInstance or not animationInstance.Parent then return end
 			local animationUri = `rbxassetid://{miscInfoId.Text}`
 			local animationTrack:AnimationTrack? = animationInstance:GetTrackByAnimationId(animationUri)
 			if not animationTrack then
@@ -253,8 +260,7 @@ do -- misc
 	end
 	do -- pause
 		local function onActivated()
-			local animationInstance = getAnimationInstance()
-			if not animationInstance then return end
+			if not animationInstance or not animationInstance.Parent then return end
 			local animationTrack:AnimationTrack? = animationInstance:GetTrackByAnimationId(`rbxassetid://{miscInfoId.Text}`)
 			if not animationTrack or not animationTrack.IsPlaying then return end
 			paused = not paused
@@ -272,12 +278,8 @@ do -- misc
 			speed = math.floor((1+speedSlider.Position.X.Offset/available)*100)/100
 			speedSliderCounter.Text = `{speed}x`
 			timeSliderDragDetector.Enabled = speed ~= 0 and paused
-			if paused then return end
-			--[[if local animationInstance = getAnimationInstance() then
-				if local animationTrack = animationInstance:GetTrackByAnimationId(`rbxassetid://{miscInfoId.Text}`) then animationTrack:AdjustSpeed(speed) end
-			end]]
-			local animationInstance = getAnimationInstance()
-			if not animationInstance then return end
+			if paused or not animationInstance or not animationInstance.Parent then return end
+			--if local animationTrack = animationInstance:GetTrackByAnimationId(`rbxassetid://{miscInfoId.Text}`) then animationTrack:AdjustSpeed(speed) end
 			local animationTrack:AnimationTrack? = animationInstance:GetTrackByAnimationId(`rbxassetid://{miscInfoId.Text}`)
 			if animationTrack then animationTrack:AdjustSpeed(speed) end
 		end
@@ -286,21 +288,26 @@ do -- misc
 	do -- time slider
 		local available = timeSliderBar.AbsoluteSize.X-timeSlider.AbsoluteSize.X
 		local halfSliderSizeX = timeSlider.AbsoluteSize.X/2
-		local function onPreRender() -- maybe replace on BindToSimulation sometime
-			if paused then return end
-			local animationInstance = getAnimationInstance()
-			local animationTrack:AnimationTrack? = animationInstance and animationInstance:GetTrackByAnimationId(`rbxassetid://{miscInfoId.Text}`)
-			if not animationTrack or not animationTrack.IsPlaying then return end
+		local canUpdate = true
+		local function onBindToSimulation()
+			if paused or not animationInstance or not animationInstance.Parent then canUpdate = false return end
+			local animationTrack:AnimationTrack? = animationInstance:GetTrackByAnimationId(`rbxassetid://{miscInfoId.Text}`)
+			if not animationTrack or not animationTrack.IsPlaying then canUpdate = false return end
+			canUpdate = true
 			local timePosition = animationTrack.TimePosition
-			timeSliderCounter.Text = `{math.floor(timePosition*100)/100}s`
-			local offset = timePosition/animationTrack.Length*available+halfSliderSizeX
-			timeSlider.Position = UDim2.new(0,offset,.5,0)
+			timeSliderCounter:SetAttribute('NewText',`{math.floor(timePosition*100)/100}s`)
+			timeSlider:SetAttribute('NewPosition',UDim2.new(0,timePosition/animationTrack.Length*available+halfSliderSizeX,.5,0))
 		end
-		RunService.PreRender:Connect(onPreRender)
+		RunService:BindToSimulation(onBindToSimulation) -- default 30 fps
+		local function onPostSimulation()
+			if not canUpdate then return end
+			timeSliderCounter.Text = timeSliderCounter:GetAttribute('NewText')
+			timeSlider.Position = timeSlider:GetAttribute('NewPosition')
+		end
+		RunService.PostSimulation:Connect(onPostSimulation)
 		local function onDragContinue()
-			if not paused then return end
-			local animationInstance = getAnimationInstance()
-			local animationTrack:AnimationTrack? = animationInstance and animationInstance:GetTrackByAnimationId(`rbxassetid://{miscInfoId.Text}`)
+			if not paused or not animationInstance or not animationInstance.Parent then return end
+			local animationTrack:AnimationTrack? = animationInstance:GetTrackByAnimationId(`rbxassetid://{miscInfoId.Text}`)
 			if not animationTrack then return end
 			local Time = math.floor(animationTrack.Length*(timeSlider.Position.X.Offset-halfSliderSizeX)/available/speed*100)/100
 			timeSliderCounter.Text = `{Time}s`
@@ -433,7 +440,7 @@ do -- animation infos
 		local function onActivated()
 			enabled = not enabled
 			scanYourself.BackgroundTransparency = enabled and .5 or 0
-			task.spawn(animateLoadbar)
+			task.defer(animateLoadbar)
 			if enabled then
 				local function scan()
 					local animationInstance = getAnimationInstance(owner.Character)
@@ -459,7 +466,7 @@ do -- animation infos
 		local function onActivated()
 			enabled = not enabled
 			scanPlayers.BackgroundTransparency = enabled and .5 or 0
-			task.spawn(animateLoadbar)
+			task.defer(animateLoadbar)
 			if enabled then
 				local function detect(player:Player)
 					local user = player.User:ToString()
@@ -476,7 +483,7 @@ do -- animation infos
 				end
 				connections.join = Players.PlayerAdded:Connect(detect)
 				for _,v in Players:GetPlayers() do
-					if v ~= owner then task.spawn(detect,v) end
+					if v ~= owner then task.defer(detect,v) end
 				end
 			else
 				for _,v in connections do
@@ -503,7 +510,7 @@ do -- animation infos
 		local function onActivated()
 			enabled = not enabled
 			scanLighlighted.BackgroundTransparency = enabled and .5 or 0
-			task.spawn(animateLoadbar)
+			task.defer(animateLoadbar)
 			if enabled then
 				notify('Highlight','Select a rig and click to confirm','highlight')
 				local function onBindToSimulation()
@@ -576,9 +583,9 @@ do -- animation infos
 					loadPlayingAnimationTracks(animationInstance)
 				end
 				connections.updating = workspace.DescendantAdded:Connect(scan)
-				thread = task.spawn(function()
+				thread = task.defer(function()
 					for _,v in workspace:GetDescendants() do
-						task.spawn(scan,v)
+						task.defer(scan,v)
 					end
 				end)
 			else
