@@ -71,7 +71,6 @@ else
 	local loadingStatus,loadingError = pcall(function()
 		Serializer = loadstring(game:HttpGet("https://raw.githubusercontent.com/FirTheDeveloper/DexSerializer/main/serializer.lua"))()
 	end)
-	Serializer = loadingStatus and Serializer or nil
 	if loadingStatus and Serializer then
 		serializerStatus,serializerError = Serializer.Init()
 		--if local check = serializerStatus and 'Successfully initiated' or (serializerError and not serializerStatus) and serializerError or nil then notify('Serializer',check,'blue') end
@@ -392,7 +391,7 @@ do -- animation infos
 		local function saveLogs(status)
 			if debounce then return end
 			debounce = true
-			if not serializerStatus then
+			if not Serializer or not serializerStatus then
 				notify('Serializer',inStudio and "Can't save in Studio" or 'Failed to save','blue')
 				debounce = false
 				return
